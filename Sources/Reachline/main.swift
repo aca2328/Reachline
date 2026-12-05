@@ -624,7 +624,7 @@ final class ProbeGraphView: NSView {
         .systemIndigo, .systemGray
     ]
 
-    private let backgroundColor = NSColor(calibratedRed: 0.055, green: 0.067, blue: 0.10, alpha: 1)
+    private let backgroundColor = Palette.canvas
     private let gridColor = NSColor(calibratedRed: 1, green: 1, blue: 1, alpha: 0.07)
     private let axisTextColor = NSColor(calibratedRed: 1, green: 1, blue: 1, alpha: 0.45)
 
@@ -634,17 +634,17 @@ final class ProbeGraphView: NSView {
         let bounds = self.bounds
 
         // Dark rounded canvas.
-        let canvas = NSBezierPath(roundedRect: bounds, xRadius: 14, yRadius: 14)
+        let canvas = NSBezierPath(roundedRect: bounds, xRadius: 10, yRadius: 10)
         backgroundColor.setFill()
         canvas.fill()
 
         guard !rows.isEmpty else { return }
 
-        let leftPad: CGFloat = 64
-        let topPad: CGFloat = 48
-        let bottomPad: CGFloat = 32
+        let leftPad: CGFloat = 56
+        let topPad: CGFloat = 42
+        let bottomPad: CGFloat = 14
         let labelGutter: CGFloat = 180
-        let rightPad: CGFloat = 16
+        let rightPad: CGFloat = 14
         let graphRect = NSRect(
             x: leftPad,
             y: bottomPad,
@@ -653,7 +653,7 @@ final class ProbeGraphView: NSView {
         )
         guard graphRect.width > 40, graphRect.height > 40 else { return }
 
-        drawTitle("LATENCY OVER TIME", at: CGPoint(x: leftPad, y: bounds.maxY - 32))
+        drawTitle("LATENCY OVER TIME", at: CGPoint(x: 14, y: bounds.maxY - 26))
 
         let span = ProbeGraphView.visibleWindow
         let headTime = now - ProbeGraphView.displayDelay
@@ -798,9 +798,9 @@ final class ProbeGraphView: NSView {
 
     private func drawTitle(_ text: String, at origin: CGPoint) {
         let attrs: [NSAttributedString.Key: Any] = [
-            .font: NSFont.systemFont(ofSize: 13, weight: .semibold),
+            .font: NSFont.systemFont(ofSize: 11, weight: .semibold),
             .foregroundColor: NSColor(calibratedRed: 1, green: 1, blue: 1, alpha: 0.75),
-            .kern: 2.0
+            .kern: 1.5
         ]
         NSAttributedString(string: text, attributes: attrs)
             .draw(at: origin)
@@ -817,11 +817,11 @@ final class ProbeGraphView: NSView {
 
             let value = Int((minLatency + latencyRange * CGFloat(i) / 5).rounded())
             let label = NSAttributedString(string: "\(value) ms", attributes: [
-                .font: NSFont.monospacedDigitSystemFont(ofSize: 10, weight: .regular),
+                .font: NSFont.monospacedDigitSystemFont(ofSize: 9, weight: .regular),
                 .foregroundColor: axisTextColor
             ])
             let size = label.size()
-            label.draw(at: CGPoint(x: rect.minX - size.width - 8, y: y - size.height / 2))
+            label.draw(at: CGPoint(x: rect.minX - size.width - 5, y: y - size.height / 2))
         }
     }
 
@@ -860,7 +860,7 @@ final class ProbeGraphView: NSView {
         // The glow is a few wide translucent strokes under the line rather than
         // a shadow blur: CG computes shadows with a CPU convolution every
         // frame, which made the blur most of the visible window's CPU cost.
-        for (width, alpha) in [(14.0, 0.06), (9.0, 0.10), (5.5, 0.22), (2.5, 1.0)] as [(CGFloat, CGFloat)] {
+        for (width, alpha) in [(9.0, 0.06), (6.0, 0.10), (3.5, 0.22), (1.75, 1.0)] as [(CGFloat, CGFloat)] {
             ctx.setStrokeColor(color.withAlphaComponent(alpha).cgColor)
             ctx.setLineWidth(width)
             ctx.addPath(line)
@@ -921,18 +921,18 @@ final class ProbeGraphView: NSView {
 
     private func drawEndDot(_ ctx: CGContext, at point: CGPoint, color: NSColor) {
         // Halo rings instead of a shadow blur, for the same reason as drawGlowLine.
-        for (r, alpha) in [(11.0, 0.08), (7.5, 0.18), (4.0, 1.0)] as [(CGFloat, CGFloat)] {
+        for (r, alpha) in [(8.0, 0.08), (5.5, 0.18), (3.0, 1.0)] as [(CGFloat, CGFloat)] {
             ctx.setFillColor(color.withAlphaComponent(alpha).cgColor)
             ctx.fillEllipse(in: CGRect(x: point.x - r, y: point.y - r, width: r * 2, height: r * 2))
         }
 
         ctx.setFillColor(NSColor.white.withAlphaComponent(0.9).cgColor)
-        ctx.fillEllipse(in: CGRect(x: point.x - 1.5, y: point.y - 1.5, width: 3, height: 3))
+        ctx.fillEllipse(in: CGRect(x: point.x - 1, y: point.y - 1, width: 2, height: 2))
     }
 
 }
 
-/// Colors of the popover's dark panel, shared with Cpuline's.
+/// Dark-panel colors, identical to Cpuline's.
 enum Palette {
     static let canvas = NSColor(calibratedRed: 0.055, green: 0.067, blue: 0.10, alpha: 1)
     static let blue = NSColor(srgbRed: 0.36, green: 0.36, blue: 1.00, alpha: 1)
@@ -1161,24 +1161,9 @@ final class DashboardController: NSObject, NSApplicationDelegate, NSPopoverDeleg
         graphView = ProbeGraphView()
         graphView.wantsLayer = true
         graphView.rows = rows
-        graphView.translatesAutoresizingMaskIntoConstraints = false
 
-        let scrollView = NSScrollView()
-        scrollView.documentView = graphView
-        scrollView.hasVerticalScroller = false
-        scrollView.hasHorizontalScroller = false
-        scrollView.borderType = .bezelBorder
-
-        // Pin the graph to fill the visible area so the dark canvas always
-        // covers the bezel and the chart scales to the window.
-        NSLayoutConstraint.activate([
-            graphView.leadingAnchor.constraint(equalTo: scrollView.contentView.leadingAnchor),
-            graphView.trailingAnchor.constraint(equalTo: scrollView.contentView.trailingAnchor),
-            graphView.topAnchor.constraint(equalTo: scrollView.contentView.topAnchor),
-            graphView.bottomAnchor.constraint(equalTo: scrollView.contentView.bottomAnchor)
-        ])
-
-        root.addArrangedSubview(scrollView)
+        // A bare rounded canvas, like Cpuline's graphs: no bezel around it.
+        root.addArrangedSubview(graphView)
         root.addArrangedSubview(footerLabel)
 
         window.contentView = root
@@ -1187,7 +1172,7 @@ final class DashboardController: NSObject, NSApplicationDelegate, NSPopoverDeleg
             root.trailingAnchor.constraint(equalTo: window.contentView!.trailingAnchor),
             root.topAnchor.constraint(equalTo: window.contentView!.topAnchor),
             root.bottomAnchor.constraint(equalTo: window.contentView!.bottomAnchor),
-            scrollView.heightAnchor.constraint(greaterThanOrEqualToConstant: 420)
+            graphView.heightAnchor.constraint(greaterThanOrEqualToConstant: 420)
         ])
         // Not shown at launch: the app starts as a menu bar icon only, and the
         // window appears via the "Dashboard" button.
