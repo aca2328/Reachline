@@ -190,6 +190,10 @@ final class CommandRunner {
         }
 
         DispatchQueue.global().asyncAfter(deadline: .now() + timeout, execute: timeoutWork)
+        // Read before waiting: output larger than the pipe buffer (64 KB) would
+        // otherwise block the child until the timeout.
+        let outData = output.fileHandleForReading.readDataToEndOfFile()
+        let errData = error.fileHandleForReading.readDataToEndOfFile()
         process.waitUntilExit()
         timeoutWork.cancel()
 
@@ -201,8 +205,6 @@ final class CommandRunner {
             return .failure("timeout")
         }
 
-        let outData = output.fileHandleForReading.readDataToEndOfFile()
-        let errData = error.fileHandleForReading.readDataToEndOfFile()
         let out = String(data: outData, encoding: .utf8) ?? ""
         let err = String(data: errData, encoding: .utf8) ?? ""
 

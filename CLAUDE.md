@@ -5,7 +5,7 @@ Native macOS dashboard (AppKit, Swift 6) monitoring ICMP/DNS/HTTPS probe latency
 ## Commands
 - Run in dev: `swift run Reachline`
 - Build release: `swift build --configuration release`
-- Package `.app` (universal, ad-hoc signed): `./bundle.sh`; publish a GitHub release `v1.0.<commit count>` with the zipped app: `./release.sh` (needs a clean tree pushed to `main`)
+- Package `.app` (universal, ad-hoc signed): `./bundle.sh`; publish a GitHub release `v1.0.<commit count>` with the zipped app: `./release.sh <changes.md>` (needs a clean tree pushed to `main`). The file lists the release's new features and changes, user-facing, and goes at the top of the notes; the script refuses to run without it
 - Legacy bash TUI (still maintained as fallback): `./dashboard.sh`
 - Run unit tests: `swift test` (Swift Testing, in `Tests/ReachlineTests/`). Requires full Xcode installed (not just Command Line Tools) — without it, `swift test` can't locate the `Testing` framework.
 - Launch a build without touching real settings: `CFFIXED_USER_HOME=<tmp dir> .build/Reachline.app/Contents/MacOS/Reachline`
@@ -23,6 +23,7 @@ Single file: `Sources/Reachline/main.swift` (~1800 lines).
 - `DashboardController` — AppKit app delegate; owns the window, the menu bar status item/popover, and the per-probe scheduling loop. Runs as an accessory app (no Dock icon); closing the window keeps it running, quit from the popover
 
 ## Gotchas
+- `CommandRunner` reads the pipes before `waitUntilExit`: output over the 64 KB pipe buffer would otherwise block the child until the timeout.
 - Each probe runs its own independent async loop (`probeOnce`/`scheduleNext`), not a shared refresh timer — a slow target never blocks the others. Refresh interval is per-`ProbeType` (`ProbeType.refreshInterval`), not a single global constant — heavier probes (`HTTPS_GET`, `DNS_AUTH`) refresh less often than `ICMP_ECHO`.
 - Probes require system binaries at fixed paths (`/sbin/ping`, `/usr/bin/dig`, `/usr/bin/curl`); missing ones mark a row `CONFIG_BAD` rather than failing the app.
 - `Updater` depends on `release.sh`: the `v1.0.<build>` tag, the `Reachline.zip` asset name with `Reachline.app` at its root, and the `org.camerlo.Reachline` bundle ID. Changing any of them silently stops updates for installed copies.
